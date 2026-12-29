@@ -1,0 +1,21 @@
+name: Something is wrong
+description: A crash, a wrong score, or a wrong failure label
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a wrong score or label, include the question, the agent's SQL and written answer, and the right SQL.
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes:
+      label: Command and output
+      description: If it happens in `truthtable demo` too, say so. That makes it much faster to fix. Leave out private data.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Operating system and commit
+      placeholder: macOS 27, be3f349

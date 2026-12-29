@@ -1,5 +1,7 @@
 # Running agents and scoring them
 
+These commands run from a clone of the repository. If you installed the tool, drop the `uv run`. `truthtable` on its own lists every command.
+
 ## Use your own data
 
 A suite is two things: a DuckDB file, and a `questions.yaml` like
@@ -14,7 +16,7 @@ multi-step run, so make the 16k variant once:
 
 ```bash
 ollama pull qwen3:8b && ollama create qwen3-8b-16k -f models/qwen3-8b-16k.Modelfile
-uv run python -m truthtable.run suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl \
+uv run truthtable run suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl \
   --model qwen3-8b-16k --base-url http://localhost:11434/v1
 ```
 
@@ -31,8 +33,8 @@ It adds the files in [suites/medicare/context/](../suites/medicare/context) to w
 `{sql, answer_text}` on stdout. The bundled Claude Code wrapper uses your own Claude plan:
 
 ```bash
-uv run python -m truthtable.run suites/medicare/questions.yaml medicare.duckdb results/claude-code-sonnet_c0.jsonl \
-  --model claude-code-sonnet --cmd "python -m truthtable.claude_code --model sonnet"
+uv run truthtable run suites/medicare/questions.yaml medicare.duckdb results/claude-code-sonnet_c0.jsonl \
+  --model claude-code-sonnet --cmd "truthtable claude-code --model sonnet"
 ```
 
 It gets the same system prompt and the same four tools (served over MCP by `truthtable.mcp_server`),
@@ -43,22 +45,22 @@ Rescore later against the current gold and hand grades, without calling the mode
 the answer they describe, so they apply only to our runs. Grade your own unanswerable questions in your own file:
 
 ```bash
-uv run python -m truthtable.rescore suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl labels/qwen3-8b-16k_c0.csv
+uv run truthtable rescore suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl labels/qwen3-8b-16k_c0.csv
 ```
 
 Label the failures and build the report card. Add `--labels DIR` to use hand labels, and
 `--story suites/medicare/story.yaml` for the title, featured answers, caveats and redaction of provider IDs:
 
 ```bash
-uv run python -m truthtable.classify suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl
-uv run python -m truthtable.report suites/medicare/questions.yaml medicare.duckdb report.html results/*.jsonl
+uv run truthtable label suites/medicare/questions.yaml medicare.duckdb results/qwen3-8b-16k_c0.jsonl
+uv run truthtable report suites/medicare/questions.yaml medicare.duckdb report.html results/*.jsonl
 ```
 
 To have a person check the labels, build a page with a random 30 of them, mark each one in the browser, then score the download:
 
 ```bash
-uv run python -m truthtable.audit build suites/medicare/questions.yaml medicare.duckdb audit.html results/*.jsonl
-uv run python -m truthtable.audit score human_audit.csv
+uv run truthtable audit build suites/medicare/questions.yaml medicare.duckdb audit.html results/*.jsonl
+uv run truthtable audit score human_audit.csv
 ```
 
 ## Test agents on a different model of the same data
@@ -67,8 +69,8 @@ Give the agent the dbt marts, and grade it against the original warehouse
 ([results](../README.md#do-better-tables-beat-better-notes)):
 
 ```bash
-uv run python -m truthtable.run suites/medicare/questions.yaml medicare_modeled.duckdb results/qwen3-8b-16k_m0.jsonl \
+uv run truthtable run suites/medicare/questions.yaml medicare_modeled.duckdb results/qwen3-8b-16k_m0.jsonl \
   --gold-db medicare.duckdb --context m0 --model qwen3-8b-16k --base-url http://localhost:11434/v1
 ```
 
-`truthtable.rescore` takes the same `--gold-db`.
+`truthtable rescore` takes the same `--gold-db`.

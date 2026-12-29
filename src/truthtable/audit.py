@@ -47,7 +47,7 @@ def build(suite, qs, picked, story):
               "gold": "\n\n-- also accepted\n".join(g.strip() for g in qs[r["id"]].get("gold", [])) or "None: the data can't answer this."}
              for r in picked]
     data = json.dumps({"items": items, "codes": CODES, "fields": FIELDS}).replace("<", "\\u003c")
-    return (Path(__file__).parent / "audit.html").read_text().replace("__DATA__", data)
+    return (Path(__file__).parent / "audit.html").read_text(encoding="utf-8").replace("__DATA__", data)
 
 
 def main():
@@ -65,16 +65,16 @@ def main():
     sub.add_parser("score").add_argument("csv")
     a = p.parse_args()
     if a.do == "score":
-        with open(a.csv) as f:
+        with open(a.csv, encoding="utf-8") as f:
             k, n, counts = tally(list(csv.DictReader(f)))
         lo, hi = wilson(k, n)
         print(f"agreed with {k} of {n} labels ({k / n:.0%}, 95% interval {lo:.0%} to {hi:.0%}); marks: {dict(counts)}" if n else "nothing marked yet")
         return
     qs = load(a.suite)
     suite = Suite(qs, connect(a.db))
-    story = yaml.safe_load(Path(a.story).read_text()) if a.story else {}
+    story = yaml.safe_load(Path(a.story).read_text(encoding="utf-8")) if a.story else {}
     picked = sample(label_all(suite, a.results, a.labels)[0], a.n, a.seed)
-    Path(a.out).write_text(build(suite, {q["id"]: q for q in qs}, picked, story))
+    Path(a.out).write_text(build(suite, {q["id"]: q for q in qs}, picked, story), encoding="utf-8")
     print(f"{a.out}: {len(picked)} failures to check")
 
 

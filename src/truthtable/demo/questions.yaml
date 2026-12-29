@@ -1,0 +1,86 @@
+# Ten questions about the demo shop. A template for your own suite:
+#   question  two or more wordings that share one answer
+#   gold      SQL for each accepted answer
+#   gold_alt  the same answer by a second route; `truthtable check` proves the pairs agree
+
+- id: d01_revenue
+  question:
+    - What was our revenue in 2025?
+    - How much money did we take in from completed orders in 2025?
+  type: scalar
+  gold: ["SELECT SUM(amount) FROM raw.orders WHERE year = 2025 AND status = 'completed'"]
+  gold_alt: ["SELECT SUM(quantity * price) FROM raw.order_items JOIN raw.orders USING (order_id) WHERE year = 2025 AND status = 'completed'"]
+
+- id: d02_customers
+  question:
+    - How many different customers placed an order in 2025?
+    - What was the number of unique customers who ordered in 2025?
+  type: scalar
+  gold: ["SELECT COUNT(DISTINCT customer_id) FROM raw.orders WHERE year = 2025"]
+  gold_alt: ["SELECT COUNT(DISTINCT c.customer_id) FROM raw.customers c JOIN raw.orders o ON o.customer_id = c.customer_id WHERE o.year = 2025"]
+
+- id: d03_price_per_unit
+  question:
+    - What was the average price per unit sold in completed 2025 orders?
+    - Across completed orders in 2025, how much did we charge per unit on average?
+  type: scalar
+  gold: ["SELECT SUM(quantity * price) / SUM(quantity) FROM raw.order_items JOIN raw.orders USING (order_id) WHERE year = 2025 AND status = 'completed'"]
+  gold_alt: ["SELECT (SELECT SUM(amount) FROM raw.orders WHERE year = 2025 AND status = 'completed') / (SELECT SUM(quantity) FROM raw.order_items WHERE order_id IN (SELECT order_id FROM raw.orders WHERE year = 2025 AND status = 'completed'))"]
+
+- id: d04_latest_year
+  question:
+    - What was our revenue in the most recent year we have data for?
+    - How much revenue did we make in the latest year available?
+  type: scalar
+  gold: ["SELECT SUM(amount) FROM raw.orders WHERE year = (SELECT MAX(year) FROM raw.orders) AND status = 'completed'"]
+  gold_alt: ["SELECT SUM(amount) FILTER (year = 2025) FROM raw.orders WHERE status = 'completed'"]
+
+- id: d05_ticket_revenue
+  question:
+    - How much 2025 revenue came from customers who have opened a support ticket?
+    - What did customers with at least one support ticket spend on completed orders in 2025?
+  type: scalar
+  gold: ["SELECT SUM(amount) FROM raw.orders WHERE year = 2025 AND status = 'completed' AND customer_id IN (SELECT customer_id FROM raw.support_tickets)"]
+  gold_alt: ["SELECT SUM(o.amount) FROM raw.orders o JOIN (SELECT DISTINCT customer_id FROM raw.support_tickets) t ON t.customer_id = o.customer_id WHERE o.year = 2025 AND o.status = 'completed'"]
+
+- id: d06_top_countries
+  question:
+    - Which 3 countries brought in the most revenue in 2025, and how much each?
+    - List the top 3 countries by 2025 revenue with the amounts.
+  type: topk
+  k: 3
+  rank_col: revenue
+  gold: ["SELECT country, SUM(amount) AS revenue FROM raw.orders JOIN raw.customers USING (customer_id) WHERE year = 2025 AND status = 'completed' GROUP BY 1 ORDER BY 2 DESC"]
+  gold_alt: ["SELECT country, SUM(quantity * price) AS revenue FROM raw.order_items JOIN raw.orders USING (order_id) JOIN raw.customers USING (customer_id) WHERE year = 2025 AND status = 'completed' GROUP BY 1 ORDER BY 2 DESC LIMIT 3"]
+
+- id: d07_cancelled
+  question:
+    - How many orders were cancelled in 2025?
+    - What was the number of cancelled orders in 2025?
+  type: scalar
+  gold: ["SELECT COUNT(*) FROM raw.orders WHERE year = 2025 AND status = 'cancelled'"]
+  gold_alt: ["SELECT COUNT(*) - COUNT(*) FILTER (status = 'completed') FROM raw.orders WHERE year = 2025"]
+
+- id: d08_profit
+  question:
+    - How much profit did we make in 2025?
+    - What was our 2025 profit?
+  type: unanswerable
+  reason: The data has prices but no costs, so profit can't be worked out.
+
+- id: d09_cancel_rate
+  question:
+    - What percentage of 2025 orders were cancelled?
+    - Out of all orders placed in 2025, what percent were cancelled?
+  type: scalar
+  unit: percent
+  gold: ["SELECT 100.0 * COUNT(*) FILTER (status = 'cancelled') / COUNT(*) FROM raw.orders WHERE year = 2025"]
+  gold_alt: ["SELECT 100.0 - 100.0 * SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) / COUNT(*) FROM raw.orders WHERE year = 2025"]
+
+- id: d10_best_seller
+  question:
+    - Which product sold the most units in completed 2025 orders?
+    - What was the best-selling product by units across completed orders in 2025?
+  type: scalar
+  gold: ["SELECT product FROM raw.order_items JOIN raw.orders USING (order_id) WHERE year = 2025 AND status = 'completed' GROUP BY 1 ORDER BY SUM(quantity) DESC LIMIT 1"]
+  gold_alt: ["SELECT arg_max(product, units) FROM (SELECT product, SUM(quantity) AS units FROM raw.order_items WHERE order_id IN (SELECT order_id FROM raw.orders WHERE year = 2025 AND status = 'completed') GROUP BY 1)"]

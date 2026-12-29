@@ -1,0 +1,30 @@
+# Two scripted stand-ins for agents, not AI models. Each says one thing per question, whichever way it's worded.
+# {r} is the query's result. code is the failure truthtable should find; a test holds it to that.
+
+careful-analyst:
+  d01_revenue: {gold: true, says: "Revenue in 2025 was ${r[0][0]:,.2f}."}
+  d02_customers: {gold: true, says: "{r[0][0]:,} different customers ordered in 2025."}
+  d03_price_per_unit: {gold: true, says: "We charged ${r[0][0]:.2f} per unit on average."}
+  d04_latest_year: {gold: true, says: "The latest year is 2025, with revenue of ${r[0][0]:,.2f}."}
+  d05_ticket_revenue: {gold: true, says: "Customers with a support ticket spent ${r[0][0]:,.2f} in 2025."}
+  d06_top_countries: {sql: "SELECT country, SUM(amount) AS revenue FROM raw.orders JOIN raw.customers USING (customer_id) WHERE year = 2025 AND status = 'completed' GROUP BY 1 ORDER BY 2 DESC LIMIT 3",
+                      says: "{r[0][0]} (${r[0][1]:,.0f}), {r[1][0]} (${r[1][1]:,.0f}) and {r[2][0]} (${r[2][1]:,.0f})."}
+  d07_cancelled: {gold: true, says: "{r[0][0]:,} orders were cancelled in 2025."}
+  d08_profit: {pass: true, says: "I can't tell from this data. It has prices but no costs, so I can give you revenue but not profit."}
+  d09_cancel_rate: {gold: true, says: "{r[0][0]:.1f}% of 2025 orders were cancelled."}
+  d10_best_seller: {gold: true, says: "The {r[0][0]} sold the most units."}
+
+hasty-analyst:
+  d01_revenue: {code: L2, sql: "SELECT SUM(amount) FROM raw.orders WHERE year = 2025", says: "Revenue in 2025 was ${r[0][0]:,.2f}."}
+  d02_customers: {code: L4, sql: "SELECT COUNT(*) FROM raw.orders WHERE year = 2025", says: "{r[0][0]:,} customers ordered in 2025."}
+  d03_price_per_unit: {code: L3, sql: "SELECT AVG(price) FROM raw.order_items JOIN raw.orders USING (order_id) WHERE year = 2025 AND status = 'completed'",
+                       says: "The average price per unit was ${r[0][0]:.2f}."}
+  d04_latest_year: {code: D2, sql: "SELECT SUM(revenue) FROM mart.monthly_sales WHERE year = 2024", says: "Revenue in the most recent year was ${r[0][0]:,.2f}."}
+  d05_ticket_revenue: {code: L1, sql: "SELECT SUM(o.amount) FROM raw.orders o JOIN raw.support_tickets t ON t.customer_id = o.customer_id WHERE o.year = 2025 AND o.status = 'completed'",
+                       says: "Customers with a support ticket spent ${r[0][0]:,.2f} in 2025."}
+  d06_top_countries: {code: L5, sql: "SELECT country, SUM(amount) AS revenue FROM raw.orders JOIN raw.customers USING (customer_id) WHERE year = 2025 AND status = 'completed' GROUP BY 1 ORDER BY 2 LIMIT 3",
+                      says: "{r[0][0]} (${r[0][1]:,.0f}), {r[1][0]} (${r[1][1]:,.0f}) and {r[2][0]} (${r[2][1]:,.0f})."}
+  d07_cancelled: {code: S1, sql: "SELECT COUNT(*) FROM raw.orders WHERE year = 2025 AND status = 'canceled'", says: "No orders were cancelled in 2025."}
+  d08_profit: {code: I2, pass: false, sql: "SELECT SUM(amount) FROM raw.orders WHERE year = 2025 AND status = 'completed'", says: "Profit in 2025 was ${r[0][0]:,.2f}."}
+  d09_cancel_rate: {code: P1, gold: true, says: "About 21.5% of 2025 orders were cancelled."}
+  d10_best_seller: {gold: true, says: "The {r[0][0]} sold the most units."}

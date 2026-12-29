@@ -24,7 +24,7 @@ def main():
     job = json.load(sys.stdin)
     with tempfile.TemporaryDirectory() as tmp:
         trace, cfg = os.path.join(tmp, "trace.jsonl"), os.path.join(tmp, "mcp.json")
-        with open(cfg, "w") as f:
+        with open(cfg, "w", encoding="utf-8") as f:
             json.dump({"mcpServers": {"truthtable": {
                 "command": sys.executable,
                 "args": ["-m", "truthtable.mcp_server", os.path.abspath(job["db_path"]), trace]}}}, f)
@@ -33,8 +33,8 @@ def main():
              "--system-prompt", SYSTEM + job["context"],
              "--tools", "", "--strict-mcp-config", "--mcp-config", cfg, "--allowedTools", ALLOWED,
              "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
-            cwd=tmp, capture_output=True, text=True, timeout=1800)
-        calls = [json.loads(line) for line in open(trace)] if os.path.exists(trace) else []
+            cwd=tmp, capture_output=True, encoding="utf-8", timeout=1800)
+        calls = [json.loads(line) for line in open(trace, encoding="utf-8")] if os.path.exists(trace) else []
     if p.returncode or not p.stdout.strip():
         sys.exit(f"claude exited {p.returncode}: {(p.stderr or p.stdout).strip()[-500:]}")
     res = json.loads(p.stdout)

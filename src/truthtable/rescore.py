@@ -46,7 +46,7 @@ def main():
     gold_con = connect(a.gold_db) if a.gold_db else con
     grade = read_labels(a.labels) if a.labels else lambda r: None
 
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         old = [json.loads(line) for line in f]
     new = []
     for o in old:
@@ -60,7 +60,7 @@ def main():
         new.append({**r, "pass": passed, "reason": reason, "error": error})
 
     tmp = path + ".tmp"  # write then swap: a crash never leaves a half-written results file
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(r, default=str) + "\n" for r in new)
     os.replace(tmp, path)
 

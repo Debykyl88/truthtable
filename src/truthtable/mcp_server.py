@@ -26,7 +26,7 @@ def handle(con, trace, msg):
     elif method == "tools/call":
         name, args = msg["params"]["name"], msg["params"].get("arguments") or {}
         out = "Answer submitted." if name == "submit_answer" else call_tool(con, name, args)
-        with open(trace, "a") as f:
+        with open(trace, "a", encoding="utf-8") as f:
             f.write(json.dumps({"tool": name, "args": args, "result": out}) + "\n")
         result = {"content": [{"type": "text", "text": out}]}
     elif method == "ping":

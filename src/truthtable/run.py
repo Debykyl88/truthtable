@@ -66,7 +66,7 @@ def answer_id(r):
 
 def read_labels(path):
     """-> lookup(record): its row in a labels CSV, or None. Rows with an "answer" hash must match the record's answer."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         rows = {(g["id"], int(g["phrasing"]), int(g["run"])): g for g in csv.DictReader(f)}
 
     def lookup(r):
@@ -79,7 +79,7 @@ def run_cmd(cmd, question, context, db):
     """The --cmd contract: {question, context, db_path} as JSON on stdin; {sql, answer_text, steps, trace}
     as JSON on stdout. sql None means no answer (E1). A non-zero exit stops the run (an outage, not a failure)."""
     p = subprocess.run(shlex.split(cmd), input=json.dumps({"question": question, "context": context, "db_path": db}),
-                       capture_output=True, text=True, timeout=1800)
+                       capture_output=True, encoding="utf-8", timeout=1800)
     if p.returncode:
         raise RuntimeError(f"agent command failed ({p.returncode}): {p.stderr.strip()[-500:]}")
     out = json.loads(p.stdout)
@@ -113,17 +113,17 @@ def main():
     gold_con = connect(a.gold_db) if a.gold_db else con
     ctx_name = a.context
     docs = {"c0": [], "c1": ["c1_dictionary.md"], "c2": ["c1_dictionary.md", "c2_glossary.md"], "m0": []}[ctx_name]
-    context = "\n\n".join([schema_ddl(con)] + [open(os.path.join(os.path.dirname(a.suite), "context", d)).read()
+    context = "\n\n".join([schema_ddl(con)] + [open(os.path.join(os.path.dirname(a.suite), "context", d), encoding="utf-8").read()
                                                  for d in docs])
     api_key = os.environ[a.api_key_env] if a.api_key_env else None
 
     done = set()
     if os.path.exists(a.out):
-        with open(a.out) as f:
+        with open(a.out, encoding="utf-8") as f:
             done = {(r["id"], r.get("phrasing", 0), r["model"], r["context"], r["run"]) for r in map(json.loads, f)}
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
 
-    with open(a.out, "a") as f:
+    with open(a.out, "a", encoding="utf-8") as f:
         for run in range(1, a.runs + 1):
             for q, (ph, question) in ((q, x) for q in qs for x in enumerate(q["question"])):
                 if (q["id"], ph, a.model, ctx_name, run) in done:

@@ -1,0 +1,27 @@
+name: Agent result
+description: You ran an agent on one of the suites
+title: "Result: "
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, version and settings
+    validations: {required: true}
+  - type: dropdown
+    id: suite
+    attributes:
+      label: Suite
+      options: [NYC taxi, Medicare, Your own]
+    validations: {required: true}
+  - type: textarea
+    id: score
+    attributes:
+      label: Score, and what it got wrong
+      description: Paste the output of `truthtable label`, or attach the file from `truthtable share`. Everything here is public.
+    validations: {required: true}
+  - type: checkboxes
+    id: ties
+    attributes:
+      label: Disclosure
+      options:
+        - label: I work on this agent, or for the company that makes it

@@ -4,6 +4,7 @@ PLAN.md
 results/
 *.duckdb
 *.duckdb.wal
+truthtable-demo/
 # python
 __pycache__/
 .venv/

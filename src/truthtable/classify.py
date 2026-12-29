@@ -274,7 +274,9 @@ def causes(s, r):
                     s.repeats(t, k) for t, k in keys.items()):
                 yield "L1", f"joins {' to '.join(keys)} on a key that repeats in both, so rows multiply"
 
-    yield "L2", "no other rule fired: same tables and measures as gold, so most likely a filter"
+    missing = sorted(wanted.keys() - _names(tree))
+    yield "L2", f"never filters on {', '.join(missing)}; the right query does" if missing \
+        else "no other rule fired: same tables and measures as gold, so most likely a filter"
 
 
 def classify(s, r):
@@ -285,7 +287,7 @@ def classify(s, r):
 
 def main():
     s = Suite(load(sys.argv[1]), connect(sys.argv[2]))
-    with open(sys.argv[3]) as f:
+    with open(sys.argv[3], encoding="utf-8") as f:
         failed = [r for r in map(json.loads, f) if r["pass"] is False]
     if len(sys.argv) < 5:
         w = csv.writer(sys.stdout, lineterminator="\n")
@@ -294,7 +296,7 @@ def main():
             label, more, note = classify(s, r)
             w.writerow([r["id"], r["phrasing"], r["run"], "false", label, "+".join(more), note])
         return
-    with open(sys.argv[4]) as f:
+    with open(sys.argv[4], encoding="utf-8") as f:
         hand = {(g["id"], int(g["phrasing"]), int(g["run"])): g["label"] for g in csv.DictReader(f) if g["label"]}
     pairs = [(hand[k], classify(s, r)[0]) for r in failed if (k := (r["id"], r["phrasing"], r["run"])) in hand]
     print(f"{sum(a == b for a, b in pairs)}/{len(pairs)} agree")

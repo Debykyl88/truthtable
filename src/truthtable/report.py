@@ -73,7 +73,7 @@ def label_all(suite, paths, labels_dir=None):
         hand = labels_dir and os.path.join(labels_dir, os.path.splitext(os.path.basename(path))[0] + ".csv")
         if hand and os.path.exists(hand):
             given = read_labels(hand)
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             for r in map(json.loads, f):
                 if r["pass"] is False:
                     g = given(r)
@@ -263,7 +263,7 @@ def build(qs, records, from_csv, answers, story=None):
     examples = "".join(f'<li><a href="#{escape(e["answer"])}"><h3>{escape(e["asked"])}</h3><p class=said><span>{escape(agent(e["answer"].split("/")[2], names))} said</span>{escape(e["said"])}</p>'
                        f'<p><span>The truth</span>{escape(e["truth"])}</p></a></li>' for e in shown)
     caveats = "".join(f"<li>{escape(c)}</li>" for c in story.get("caveats", []))
-    return Template((HERE / "report.html").read_text()).substitute(
+    return Template((HERE / "report.html").read_text(encoding="utf-8")).substitute(
         title=title, plain=escape(finding or intro), intro=escape(intro), answer=f"<p class=answer>{escape(story['answer'])}</p>" if story.get("answer") else "", finding=escape(finding), scores=scores(groups, models, contexts, names, story.get("about", {})),
         notes=("<p class=small>“With notes” means the AI first read a short page explaining the data, like you'd give a new hire.</p>" if "c2" in contexts else "") + (f"<p class=small>{escape(story['followup'])}</p>" if story.get("followup") else ""),
         font=base64.b64encode((HERE / "archivo.woff2").read_bytes()).decode(), exact=exact(groups, names), sheet_note=escape(story.get("sheet_note", "")),
@@ -283,11 +283,11 @@ def main():
     p.add_argument("--labels", metavar="DIR", help="use DIR/<results name>.csv for causes where it exists")
     p.add_argument("--story", metavar="YAML", help="title, intro, names, examples, caveats and redact pattern (see the module docstring)")
     a = p.parse_args()
-    qs, story = load(a.suite), yaml.safe_load(Path(a.story).read_text()) if a.story else None
+    qs, story = load(a.suite), yaml.safe_load(Path(a.story).read_text(encoding="utf-8")) if a.story else None
     suite = Suite(qs, connect(a.db))
     records, from_csv = label_all(suite, a.results, a.labels)
     page = build(qs, records, from_csv, {q["id"]: right_answer(suite, q) for q in qs}, story)
-    Path(a.out).write_text(page)
+    Path(a.out).write_text(page, encoding="utf-8")
     print(f"{a.out}: {len(records)} results, {sum(r['pass'] is False for r in records)} failures ({from_csv} labeled from CSV), {len(page) // 1024} KB")
 
 

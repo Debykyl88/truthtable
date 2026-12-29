@@ -1,10 +1,83 @@
 # truthtable
 
-**[See the live report: can you trust AI with your company's numbers?](https://diazsk.github.io/truthtable/)**
+**Find out where your AI data agent is wrong, and why, before your stakeholders do.**
 
-AI agents now answer business questions by writing SQL against a warehouse, and a wrong answer sounds just as sure as a
-right one. truthtable builds a 19.4-million-row Medicare warehouse, asks agents 60 questions with known answers, and
-works out why each wrong answer is wrong.
+AI agents answer business questions by writing SQL, and a wrong answer sounds just as sure as a right one. truthtable asks an
+agent questions you already know the answers to, scores what it says, and names the cause of each miss: a bad join, a
+missing filter, a stale table, a number that was never in the data.
+
+See it work in about a minute. No model, API key or dataset, just [uv](https://docs.astral.sh/uv/):
+
+```bash
+uvx --from git+https://github.com/DiazSk/truthtable truthtable demo
+```
+
+```text
+hasty-analyst: 1 of 10 right
+
+  How much 2025 revenue came from customers who have opened a support ticket?
+    said   Customers with a support ticket spent $53,087.00 in 2025.
+    truth  18,199
+    why    Combined the data badly (L1): joins raw.support_tickets to raw.orders on a key that repeats in both, so rows multiply
+
+  How many orders were cancelled in 2025?
+    said   No orders were cancelled in 2025.
+    truth  250
+    why    Used something that isn't in the data (S1): status is never 'canceled'
+```
+
+The demo's two analysts are scripts, so its scores say nothing about AI. Real agents are below: four of them on 19.4 million
+rows of Medicare data.
+
+[![The Medicare report: each agent's score with and without notes, then three wrong answers that sound right](docs/report.png)](https://diazsk.github.io/truthtable/)
+
+**[Open the live report](https://diazsk.github.io/truthtable/)** · [Test your agent](#test-your-own-agent) · [What we found](#what-the-agents-got-right) ·
+[The data pipeline](#the-data-pipeline) · [Contribute](CONTRIBUTING.md)
+
+## What it does
+
+- **Scores results, not SQL text.** It runs the agent's query and compares the answer, allowing for rounding, ties, extra columns and more than one fair reading.
+- **Reads the written answer too.** The right query with the wrong number in the sentence is a failure, because the sentence is what people read.
+- **Names the cause by rule, not with another model.** It compares the agent's SQL with yours. The rules matched the published labels on 82.7% of failures
+  they had never seen; [how that was measured, and its limits](docs/scoring.md).
+- **Checks your answer key.** Each right answer is written as SQL twice, by two routes, and they have to agree.
+- **Asks things the data can't answer,** to see whether the agent says so.
+- **Keeps agent SQL in a sandbox:** read-only, no files, no network, a time limit.
+
+It works on DuckDB files today. DuckDB can load Parquet, CSV, Postgres, MySQL and SQLite into one.
+
+## Test your own agent
+
+```bash
+uv tool install git+https://github.com/DiazSk/truthtable
+truthtable demo          # leaves a small shop database and its questions in ./truthtable-demo
+```
+
+**Any model behind an OpenAI-style endpoint,** such as Ollama:
+
+```bash
+cd truthtable-demo
+truthtable run questions.yaml shop.duckdb mine.jsonl --model qwen3:8b --base-url http://localhost:11434/v1
+truthtable report questions.yaml shop.duckdb mine.html mine.jsonl
+```
+
+**Claude Code,** on your own plan: replace `--base-url ...` with `--cmd "truthtable claude-code --model haiku"`.
+
+**Anything else:** `--cmd` runs any program that reads a question as JSON and prints its answer as JSON.
+
+```python
+import json, sys
+job = json.load(sys.stdin)                       # {"question": ..., "context": the table definitions, "db_path": ...}
+sql, answer = my_agent(job["question"], job["db_path"])
+print(json.dumps({"sql": sql, "answer_text": answer}))
+```
+
+**Your own data:** point it at your DuckDB file and edit [questions.yaml](src/truthtable/demo/questions.yaml), which explains its own format. `truthtable check`
+tells you if two versions of an answer disagree. More in [Running agents](docs/running-agents.md).
+
+# The Medicare study
+
+60 questions about what Medicare paid doctors, asked of four agents.
 
 | | |
 |---|---|
@@ -118,9 +191,9 @@ warehouses have one and the study tests whether agents notice.
 
 The [dbt documentation](https://diazsk.github.io/truthtable/dbt/) has the lineage graph and every column's description.
 
-## Quickstart
+## Run the study yourself
 
-Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.12 if you don't have it.
+uv installs Python 3.12 if you don't have it.
 
 ```bash
 git clone https://github.com/DiazSk/truthtable.git && cd truthtable
@@ -128,21 +201,21 @@ uv run pytest -q                      # no data or model needed
 dbt/check_pipeline.sh /tmp/pipeline   # the whole pipeline on made-up data, then seven ways to break it
 ```
 
-### First report card: NYC taxi
+### A smaller real suite: NYC taxi
 
 Two months of trips (110 MB, downloaded by the build script), 12 questions, 24 items. This uses Claude
 Code on your own plan; any agent below works too.
 
 ```bash
 uv run suites/nyc_taxi/build_warehouse.py
-uv run python -m truthtable.suite suites/nyc_taxi/questions.yaml taxi.duckdb   # every gold pair must agree
-uv run python -m truthtable.run suites/nyc_taxi/questions.yaml taxi.duckdb results/nyc_taxi/haiku.jsonl \
-  --model claude-code-haiku --cmd "python -m truthtable.claude_code --model haiku"
-uv run python -m truthtable.report suites/nyc_taxi/questions.yaml taxi.duckdb report.html results/nyc_taxi/haiku.jsonl
+uv run truthtable check suites/nyc_taxi/questions.yaml taxi.duckdb   # every gold pair must agree
+uv run truthtable run suites/nyc_taxi/questions.yaml taxi.duckdb results/nyc_taxi/haiku.jsonl \
+  --model claude-code-haiku --cmd "truthtable claude-code --model haiku"
+uv run truthtable report suites/nyc_taxi/questions.yaml taxi.duckdb report.html results/nyc_taxi/haiku.jsonl
 ```
 
 Unanswerable questions show as ungraded until you grade them: write a CSV with
-`id,phrasing,run,pass,label,secondary,note` and pass it to `truthtable.rescore` ([docs](docs/running-agents.md)).
+`id,phrasing,run,pass,label,secondary,note` and pass it to `truthtable rescore` ([docs](docs/running-agents.md)).
 
 ### Build the Medicare warehouse
 
@@ -153,8 +226,8 @@ curl -LO https://data.cms.gov/sites/default/files/2025-04/e3f823f8-db5b-4cc7-ba0
 curl -LO https://data.cms.gov/sites/default/files/2026-05/b5ebab5a-f490-418a-9bce-4b9f31419356/PHY_R26_P05_V10_D24_Prov_Svc.csv   # 3.25 GB
 uv run suites/medicare/build_warehouse.py MUP_PHY_R25_P05_V20_D23_Prov_Svc.csv PHY_R26_P05_V10_D24_Prov_Svc.csv
 (cd dbt && uv run --group dbt dbt build)
-uv run python -m truthtable.suite suites/medicare/questions.yaml medicare.duckdb                      # two queries per answer must agree
-uv run python -m truthtable.suite suites/medicare/questions.yaml medicare.duckdb suites/medicare/modeled.yaml medicare_modeled.duckdb   # and so must the marts
+uv run truthtable check suites/medicare/questions.yaml medicare.duckdb                      # two queries per answer must agree
+uv run truthtable check suites/medicare/questions.yaml medicare.duckdb suites/medicare/modeled.yaml medicare_modeled.duckdb   # and so must the marts
 ```
 
 ### Check the results yourself
@@ -165,7 +238,7 @@ are left out. With the warehouse built, this grades one file again from scratch:
 
 ```bash
 mkdir -p results && cp answers/qwen3-8b-16k_c2.jsonl results/check.jsonl   # rescoring edits the file in place
-uv run python -m truthtable.rescore suites/medicare/questions.yaml medicare.duckdb results/check.jsonl labels/qwen3-8b-16k_c2.csv
+uv run truthtable rescore suites/medicare/questions.yaml medicare.duckdb results/check.jsonl labels/qwen3-8b-16k_c2.csv
 ```
 
 The runs on the dbt marts are in [answers/modeled/](answers/modeled). To grade those, use `medicare_modeled.duckdb` and add `--gold-db medicare.duckdb`.
@@ -173,7 +246,7 @@ The runs on the dbt marts are in [answers/modeled/](answers/modeled). To grade t
 And this rebuilds the live report, the same file every time:
 
 ```bash
-uv run python -m truthtable.report suites/medicare/questions.yaml medicare.duckdb results/report.html answers/*.jsonl --labels labels --story suites/medicare/story.yaml
+uv run truthtable report suites/medicare/questions.yaml medicare.duckdb results/report.html answers/*.jsonl --labels labels --story suites/medicare/story.yaml
 ```
 
 ## More
@@ -181,6 +254,7 @@ uv run python -m truthtable.report suites/medicare/questions.yaml medicare.duckd
 - [Running agents](docs/running-agents.md): local models, hosted APIs, Claude Code, your own agent, your own data
 - [Scoring](docs/scoring.md): how answers are compared, the failure codes, and how good the automatic labels are
   (82.7% agreement on questions the rules had never seen)
+- [Contributing](CONTRIBUTING.md): add your agent to the results, or pick up a starter issue
 - Next: the marts and the notes together, and a view with one row per provider for agents that forget the year.
 
 ## Data

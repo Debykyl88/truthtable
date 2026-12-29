@@ -19,7 +19,7 @@ TYPES = {"scalar", "set", "ordered", "topk", "unanswerable"}
 
 
 def load(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         qs = yaml.safe_load(f)
     ids = [q["id"] for q in qs]
     assert len(ids) == len(set(ids)), "duplicate question ids"
@@ -67,7 +67,7 @@ if __name__ == "__main__":
     qs = load(sys.argv[1])
     con = connect(sys.argv[2])
     if len(sys.argv) > 4:
-        with open(sys.argv[3]) as f:
+        with open(sys.argv[3], encoding="utf-8") as f:
             bad = verify(qs, con, yaml.safe_load(f), connect(sys.argv[4]))
     else:
         bad = verify(qs, con)
